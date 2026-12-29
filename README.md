@@ -1,122 +1,91 @@
 # Personal AI Assistant
 
-A terminal-based AI assistant built using Python and Gemini
-that supports autonomous tool selection, multi-step task
-execution and persistent conversational memory.
+**Python · Gemini · Pydantic · Mem0 · Qdrant · Docker**
 
-## Features
+A terminal assistant that can look up the weather in a city you mentioned yesterday, calculate a result and save it as a note. The agent loop is plain Python. You can see each decision, tool call and result in the terminal.
 
-- Natural language conversations
-- Structured outputs using Pydantic
-- Autonomous tool selection
-- Manual ReAct-style agentic loop
-- Short-term conversation history
-- Long-term memory using Mem0 and Qdrant
-- Semantic memory retrieval
-- Multi-tool execution
-- Error handling and iteration limits
+[Run locally](#run-locally) · [Test memory](#test-memory-across-restarts) · [Read the loop](main.py) · [Explore the tools](tools.py)
 
-## Tech Stack
+## One request, two tools
 
-| Technology | Purpose |
-|---|---|
-| Python | Core application |
-| Gemini API | Language model |
-| OpenAI SDK | API interaction |
-| Pydantic | Structured outputs |
-| Mem0 | Memory management |
-| Qdrant | Vector database |
-| Docker | Database containerization |
-
-## Available Tools
-
-- Mathematical calculator
-- Weather information
-- Current date and time
-- Web search
-- Save notes
-- Retrieve notes
-
-## Installation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/Yuvraj0904/Personal-ai-agent.git
-cd Personal-ai-agent
-```
-
-Create and activate a virtual environment on Windows:
-
-```powershell
-python -m venv venv
-venv\Scripts\activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Create a `.env` file:
-
-```env
-GEMINI_API_KEY=your_api_key
-```
-
-Start Qdrant:
-
-```bash
-docker compose up -d
-```
-
-Run the application:
-
-```bash
-python main.py
-```
-
-## Example Interaction
+Here’s an example of the terminal output. The wording of the final answer can vary.
 
 ```text
-You: My favourite sport is cricket.
-AI: Got it!
-
-Application restarted
-
-You: What is my favourite sport?
-AI: Your favourite sport is cricket.
+You: Calculate 25% of 4800 and save the result as a note.
+[TOOL] calculate
+[OBSERVE] 1200.0
+[TOOL] save_note
+[OBSERVE] Note saved successfully.
+AI: 25% of 4800 is 1200. I've saved it in your notes.
 ```
 
-## Architecture
+## How a turn works
 
 ```mermaid
 flowchart TD
-    A[User Input] --> B[Memory Retrieval]
-    B --> C[Memory Extraction and Storage]
-    C --> D[Gemini]
-    D --> E{Action}
-    E -->|TOOL| F[Execute Tool]
-    F --> G[Observe Result]
-    G --> D
-    E -->|OUTPUT| H[Final Response]
+    Q["User message"] --> M["Search memory and extract new facts"]
+    M --> G["Send conversation to Gemini"]
+    G --> D{"Pydantic action"}
+    D -->|TOOL| T["Run a registered Python function"]
+    T --> O["Append the observation"]
+    O --> G
+    D -->|OUTPUT| A["Print the answer"]
 ```
 
-## Limitations
+[The prompt](prompts.py) describes when to request a tool. [The schema](schemas.py) defines the response fields. [The dispatcher](main.py) accepts six registered function names. Each turn allows up to five model decisions, including the final answer.
 
-- Single-user implementation
-- Sequential memory processing
-- External API availability and rate limits
-- Conversation history grows throughout the session
-- Known Gemini batch embedding compatibility warning
+| Tool | Example request | What runs |
+| --- | --- | --- |
+| `calculate` | What is 18% of 500? | Python parses two numeric operands and one of `+`, `-`, `*`, `/` using the AST module. |
+| `get_current_datetime` | What day is it? | Reads the computer’s local clock. |
+| `get_weather` | How windy is Chennai? | Requests current conditions from wttr.in. |
+| `web_search` | Find recent Python release news. | DDGS returns up to three results with links. |
+| `save_note` | Save a note titled DSA with the text “Review heaps”. | Writes a title, content and timestamp to a local JSON file. |
+| `get_notes` | Show my notes. | Reads the saved entries. |
 
-## Learning Outcomes
+## Run locally
 
-This project explores structured outputs, function calling,
-semantic search, vector databases, persistent memory and
-manual agentic orchestration without LangChain or LangGraph.
+Use Python, Git, Docker with Compose and a Gemini API key. Start Docker Desktop before running the app. The commands below use Windows PowerShell.
 
-## Author
+```powershell
+git clone https://github.com/Yuvraj0904/Personal-ai-agent.git
+cd Personal-ai-agent
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-Yuvraj Singh
+Create a local `.env` in the project root and replace the placeholder with your key.
+
+```dotenv
+GEMINI_API_KEY=your_api_key
+```
+
+```powershell
+docker compose up -d
+docker compose ps
+python main.py
+```
+
+Type `exit` to finish. Use `docker compose stop` to stop the database while keeping the volume.
+
+## Test memory across restarts
+
+1. Say **My current city is Chennai.** Then type `exit`.
+2. Run `python main.py` again and ask **What is my current city?**
+3. Ask **What is the weather in my city?** Look for `[TOOL] get_weather` and check the city in the observation.
+
+| Information | Where it lives | After restart |
+| --- | --- | --- |
+| Conversation and tool observations | Python list in [main.py](main.py) | Cleared |
+| Extracted personal facts | [Mem0](memory.py) with Qdrant’s [Docker volume](docker-compose.yml) | Retained when the volume is kept |
+| Explicit notes | Local `notes.json` | Retained when the file is kept |
+
+## Limits and troubleshooting
+
+- **Single user.** The memory module uses one fixed user ID. Use synthetic examples for demos. Prompts, retrieved facts and tool observations can reach Gemini. Weather and search queries go to external services.
+- **Connection refused on startup.** The current module initializes Mem0 during import. Check the [local Qdrant dashboard](http://localhost:6333/dashboard) before starting Python.
+- **Slow replies.** Memory search and extraction run sequentially before the answer. Conversation history grows during the session.
+- **Embedding warnings.** A batch can return fewer vectors than expected and skip entity ranking. Verify recall by asking again after a restart.
+
+Built by [Yuvraj Singh](https://github.com/Yuvraj0904).
