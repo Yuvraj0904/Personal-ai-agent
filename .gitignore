@@ -7,3 +7,4 @@ notes.json
 qdrant_storage/
 *.db
 *.sqlite
+notes.json.tmp

@@ -35,7 +35,6 @@ config = {
     }
 }
 
-memory = Memory.from_config(config)
 memory = None
 
 

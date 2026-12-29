@@ -1,9 +1,7 @@
 from datetime import datetime
 import ast
-import requests
 import json
 from pathlib import Path
-from ddgs import DDGS
 
 def get_current_datetime():
     return datetime.now().strftime("%A, %d-%m-%Y %H:%M:%S")
@@ -48,8 +46,11 @@ def calculate(expression):
         return "Invalid expression"
 
 def get_weather(city):
+    import requests
+    from urllib.parse import quote
+    city_name = quote(city, safe="")
     try:
-        url = f"https://wttr.in/{city}?format=j1"
+        url = f"https://wttr.in/{city_name}?format=j1"
 
         response = requests.get(url, timeout=10)
         response.raise_for_status()
@@ -79,6 +80,7 @@ def get_weather(city):
         return "Invalid weather data received."
 
 def web_search(query):
+    from ddgs import DDGS
     try:
         results = DDGS(timeout=10).text(query, max_results=3)
 
@@ -119,8 +121,10 @@ def save_note(title, content):
 
         notes.append(note)
 
-        with open(NOTES_FILE, "w", encoding="utf-8") as file:
+        temp = NOTES_FILE.with_suffix(".json.tmp")
+        with open(temp, "w", encoding="utf-8") as file:
             json.dump(notes, file, indent=4, ensure_ascii=False)
+        temp.replace(NOTES_FILE)
 
         return "Note saved successfully."
 
@@ -144,4 +148,5 @@ def get_notes():
 
     except (OSError, ValueError) as e:
         return f"Failed to retrieve notes: {e}"
+
 
