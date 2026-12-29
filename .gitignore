@@ -1,3 +1,9 @@
 .env
-venv
-__pycache__
+venv/
+.venv/
+__pycache__/
+*.pyc
+notes.json
+qdrant_storage/
+*.db
+*.sqlite
